@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+bench.db
+*.csv
+!analysis/*.csv

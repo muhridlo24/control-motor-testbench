@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P1 Bench Simulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232563eb%22/%3E%3Cpath d=%22M8 8V2%22 stroke=%22white%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <strong>P1 Bench Simulator</strong>
+    <span class="muted">motor–generator conveyor drive · 200 Hz loop · SQLite log</span>
+  </div>
+  <div class="pickers">
+    <label>Plant <select id="plantSel"></select></label>
+    <label>Design <select id="designSel"></select></label>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="live" class="active">1 · Live bench</button>
+  <button data-tab="exp">2 · Experiments</button>
+  <button data-tab="design">3 · Design</button>
+  <button data-tab="runs">4 · Runs</button>
+  <button data-tab="twin">5 · Digital twin</button>
+  <button data-tab="plants">Plants</button>
+  <button data-tab="guide">Guide</button>
+</nav>
+
+<main>
+<!-- ============================================================ LIVE -->
+<section id="tab-live" class="tab active">
+  <div class="grid-live">
+    <div class="card controls">
+      <div class="row">
+        <button id="liveStart" class="primary">▶ Start</button>
+        <button id="liveReset">↺ Reset</button>
+        <label class="inline">Speed
+          <select id="liveRate"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.2">0.2×</option><option value="2">2×</option></select>
+        </label>
+      </div>
+
+      <h4>Controller</h4>
+      <div class="seg" id="liveMode">
+        <button data-v="open" class="on">Open loop</button><button data-v="pi">PI</button><button data-v="lqr">LQR</button>
+      </div>
+      <h4>Speed estimate</h4>
+      <div class="seg" id="liveEst">
+        <button data-v="raw" class="on">Raw</button><button data-v="avg">20 ms avg</button><button data-v="kf">Kalman</button>
+      </div>
+
+      <div id="liveUBox">
+        <h4>Command u <span id="liveUVal" class="val">0.00</span></h4>
+        <input type="range" id="liveU" min="-1" max="1" step="0.01" value="0">
+      </div>
+      <div id="liveRBox" class="hidden">
+        <h4>Set point r <span id="liveRVal" class="val">10.0</span> rad/s</h4>
+        <input type="range" id="liveR" min="0" max="25" step="0.5" value="10">
+      </div>
+
+      <h4>Load: resistors on the generator</h4>
+      <div class="seg loads" id="liveL">
+        <button data-v="0" class="on">L 0</button><button data-v="1">L 1</button><button data-v="2">L 2</button><button data-v="3">L 3</button>
+      </div>
+      <p class="hint">Like the firmware's <code>L n</code> command. Keys <kbd>0</kbd>–<kbd>3</kbd> work too.</p>
+
+      <h4>Recording</h4>
+      <div class="row"><span id="liveRec" class="muted">0 samples</span></div>
+      <div class="row">
+        <input id="liveName" placeholder="Run name" value="Live session">
+        <button id="liveSave">Save run</button>
+        <button id="liveClear" title="Forget recorded samples">Clear</button>
+      </div>
+    </div>
+
+    <div class="card benchcard">
+      <svg id="benchSvg" viewBox="0 0 520 210" role="img" aria-label="Bench animation">
+        <rect x="10" y="168" width="500" height="14" rx="3" class="base"/>
+        <!-- drive motor -->
+        <rect x="30" y="70" width="120" height="70" rx="10" class="motor"/>
+        <rect x="150" y="90" width="26" height="30" rx="3" class="gearbox"/>
+        <text x="90" y="62" class="lbl" text-anchor="middle">Drive motor + encoder</text>
+        <text id="svgDrive" x="90" y="112" class="lblv" text-anchor="middle">0.00 A</text>
+        <!-- coupler / flywheel -->
+        <g transform="translate(212,105)">
+          <circle r="34" class="fly"/>
+          <g id="svgRotor">
+            <line x1="0" y1="0" x2="0" y2="-32" class="spoke"/>
+            <line x1="0" y1="0" x2="28" y2="16" class="spoke2"/>
+            <line x1="0" y1="0" x2="-28" y2="16" class="spoke2"/>
+          </g>
+          <circle r="6" class="hub"/>
+        </g>
+        <text x="212" y="62" class="lbl" text-anchor="middle">Coupler</text>
+        <text id="svgSpeed" x="212" y="160" class="lblv" text-anchor="middle">0.0 rad/s</text>
+        <!-- generator -->
+        <rect x="248" y="90" width="26" height="30" rx="3" class="gearbox"/>
+        <rect x="274" y="70" width="110" height="70" rx="10" class="motor gen"/>
+        <text x="329" y="62" class="lbl" text-anchor="middle">Generator</text>
+        <text id="svgGen" x="329" y="112" class="lblv" text-anchor="middle">0.00 A</text>
+        <!-- resistors -->
+        <g id="svgRes">
+          <rect x="410" y="40" width="80" height="22" rx="4" class="res"/>
+          <rect x="410" y="88" width="80" height="22" rx="4" class="res"/>
+          <rect x="410" y="136" width="80" height="22" rx="4" class="res"/>
+        </g>
+        <text x="450" y="30" class="lbl" text-anchor="middle">3 × 10 Ω</text>
+      </svg>
+      <div class="readouts">
+        <div><span>ω true</span><b id="roW">0</b></div>
+        <div><span>ω encoder</span><b id="roWm">0</b></div>
+        <div><span>ω̂ estimate</span><b id="roWh">0</b></div>
+        <div><span>u</span><b id="roU">0</b></div>
+        <div><span>P in</span><b id="roPin">0</b></div>
+        <div><span>P load</span><b id="roPl">0</b></div>
+        <div><span>d̂ load</span><b id="roD">0</b></div>
+        <div><span>t</span><b id="roT">0</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="charts4">
+    <div class="card chartbox"><canvas id="lcSpeed"></canvas></div>
+    <div class="card chartbox"><canvas id="lcU"></canvas></div>
+    <div class="card chartbox"><canvas id="lcPower"></canvas></div>
+    <div class="card chartbox"><canvas id="lcLoad"></canvas></div>
+  </div>
+</section>
+
+<!-- ============================================================ EXPERIMENTS -->
+<section id="tab-exp" class="tab">
+  <div class="grid-2">
+    <div class="card">
+      <h3>Test setup</h3>
+      <label>Preset <select id="expPreset"></select></label>
+      <p id="expPresetInfo" class="hint"></p>
+      <div class="form2">
+        <label>Duration T (s) <input id="expT" type="number" step="0.5" value="8"></label>
+        <label>Noise seed <input id="expSeed" type="number" value="0"></label>
+        <label class="span2">Open-loop command u steps <input id="expU" placeholder="e.g. 0:0, 1:0.5 (empty = 0)"></label>
+        <label class="span2">Set point r steps (rad/s) <input id="expR" placeholder="e.g. 0:0, 0.5:10 (empty = 0)"></label>
+        <label class="span2">Load steps L (0–3) <input id="expL" placeholder="e.g. 0:0, 3:1, 5:3"></label>
+        <label>Average window (samples) <input id="expAvg" type="number" value="4" min="1"></label>
+        <label>Dead-zone comp. u_dz <input id="expDz" type="number" step="0.01" value="0"></label>
+      </div>
+      <p class="hint">Steps are <code>time:value</code> pairs; each value holds until the next.</p>
+      <h4>Controllers to compare</h4>
+      <div id="expVariants" class="checks"></div>
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="expSave" checked> Save runs to the database</label>
+      </div>
+      <div class="row">
+        <input id="expName" placeholder="Test name" value="Load steps">
+        <button id="expRun" class="primary">Run test</button>
+        <span id="expStatus" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Results</h3>
+      <div id="expTable" class="tablewrap"><p class="muted">Run a test to see the A8 results table.</p></div>
+      <div id="expEvents"></div>
+    </div>
+  </div>
+  <div class="charts4">
+    <div class="card chartbox"><canvas id="ecSpeed"></canvas></div>
+    <div class="card chartbox"><canvas id="ecU"></canvas></div>
+    <div class="card chartbox"><canvas id="ecLoad"></canvas></div>
+    <div class="card chartbox"><canvas id="ecEnergy"></canvas></div>
+  </div>
+</section>
+
+<!-- ============================================================ DESIGN -->
+<section id="tab-design" class="tab">
+  <div class="grid-2">
+    <div class="card">
+      <h3>A1 · Model: τ·ω̇ = −ω + K·(u − d)</h3>
+      <div class="row">
+        <select id="dsRun"></select>
+        <button id="dsFit">Fit K, τ from run</button>
+        <button id="dsMakeStep" title="Run an open-loop step on the selected plant and save it">New step test</button>
+      </div>
+      <div id="dsFitInfo" class="hint"></div>
+      <div class="form3">
+        <label>K (rad/s per u) <input id="dsK" type="number" step="0.1"></label>
+        <label>τ (s) <input id="dsTau" type="number" step="0.001"></label>
+        <label>dt (s) <input id="dsDt" type="number" step="0.001" value="0.005"></label>
+      </div>
+      <div class="chartbox small"><canvas id="dcFit"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h3>Gains</h3>
+      <div class="dsblock">
+        <h4>A3 · PI by pole placement</h4>
+        <div class="form3">
+          <label>ζ damping <input id="dsZeta" type="number" step="0.05" value="0.8"></label>
+          <label>Ts settling (s) <input id="dsTs" type="number" step="0.05" value="0.4"></label>
+        </div>
+        <div id="dsPiOut" class="out"></div>
+      </div>
+      <div class="dsblock">
+        <h4>A4 · Kalman filter x = [θ, ω, d]</h4>
+        <div class="form3">
+          <label>q_θ <input id="dsQth" type="number" step="any" value="1e-8"></label>
+          <label>q_ω (×dt) <input id="dsQw" type="number" step="any" value="0.5"></label>
+          <label>q_d (×dt) <input id="dsQd" type="number" step="any" value="0.001"></label>
+        </div>
+        <div id="dsKfOut" class="out"></div>
+      </div>
+      <div class="dsblock">
+        <h4>A5 · LQR with integral action (Bryson's rule)</h4>
+        <div class="form3">
+          <label>max speed error <input id="dsEmax" type="number" step="0.1" value="1"></label>
+          <label>max integral <input id="dsZmax" type="number" step="0.05" value="0.2"></label>
+          <label>max command <input id="dsUmax" type="number" step="0.05" value="0.5"></label>
+        </div>
+        <div id="dsLqrOut" class="out"></div>
+      </div>
+      <div class="row">
+        <button id="dsPreview">A6 · Preview PI vs LQR</button>
+        <input id="dsName" placeholder="Design name">
+        <button id="dsSave" class="primary">Save &amp; make active</button>
+      </div>
+      <span id="dsStatus" class="muted"></span>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card chartbox"><canvas id="dcPreview"></canvas></div>
+    <div class="card">
+      <h4>Firmware constants</h4>
+      <pre id="dsSnippet"></pre>
+      <h4>Saved designs</h4>
+      <div id="dsList" class="tablewrap"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ RUNS -->
+<section id="tab-runs" class="tab">
+  <div class="card">
+    <div class="row spread">
+      <h3>Runs in bench.db</h3>
+      <div class="row">
+        <button id="runsCompare">Compare selected</button>
+        <button id="runsRefresh">Refresh</button>
+      </div>
+    </div>
+    <div id="runsTable" class="tablewrap"></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Import CSV from the real bench</h3>
+      <p class="hint">Firmware format <code>ms,u,omega,V,A,Ig,L</code> (header optional). The guide's 6-column belt format <code>ms,u,omega,V,A,g</code> also works.</p>
+      <form id="importForm" class="row">
+        <input type="file" name="file" accept=".csv,.txt" required>
+        <input name="name" placeholder="Name, e.g. real step u=0.5">
+        <button class="primary">Import</button>
+      </form>
+      <span id="importStatus" class="muted"></span>
+    </div>
+    <div class="card">
+      <h3 id="runViewTitle">Run details</h3>
+      <div id="runView" class="hint">Click a run name to view it.</div>
+    </div>
+  </div>
+  <div class="charts4">
+    <div class="card chartbox"><canvas id="rcSpeed"></canvas></div>
+    <div class="card chartbox"><canvas id="rcU"></canvas></div>
+  </div>
+</section>
+
+<!-- ============================================================ TWIN -->
+<section id="tab-twin" class="tab">
+  <div class="grid-2">
+    <div class="card">
+      <h3>Fit the simulator to logged runs</h3>
+      <p class="hint">Replays each run's logged u and L through the physics and adjusts the parameters with
+        <code>scipy.optimize.least_squares</code> to match speed and both currents. Use one open-loop step and one load-step run.</p>
+      <h4>Runs</h4>
+      <div id="twRuns" class="checks scroll"></div>
+      <h4>Parameters to fit</h4>
+      <div id="twNames" class="checks"></div>
+      <label>Start from plant <select id="twStart"></select></label>
+      <div class="row">
+        <button id="twFit" class="primary">Fit twin</button>
+        <span id="twStatus" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Result</h3>
+      <div id="twResult" class="hint">No fit yet.</div>
+      <div class="row hidden" id="twSaveRow">
+        <input id="twName" placeholder="Fitted plant name" value="Fitted twin">
+        <button id="twSave">Save as plant</button>
+      </div>
+    </div>
+  </div>
+  <div class="card chartbox tall"><canvas id="tcFit"></canvas></div>
+</section>
+
+<!-- ============================================================ PLANTS -->
+<section id="tab-plants" class="tab">
+  <div class="grid-2">
+    <div class="card">
+      <h3>Plants</h3>
+      <div id="plList" class="tablewrap"></div>
+      <div class="row">
+        <button id="plNew">New from defaults</button>
+        <button id="plMystery" class="primary">🎲 New mystery bench</button>
+      </div>
+      <p class="hint">A mystery bench has random, hidden parameters (more friction, a flywheel, a different motor).
+        Treat it like the real hardware: run step tests, fit the model, tune, then fit the digital twin and reveal it to check yourself.</p>
+    </div>
+    <div class="card">
+      <h3 id="plEditTitle">Parameters</h3>
+      <div id="plEdit"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ GUIDE -->
+<section id="tab-guide" class="tab">
+  <div class="card prose">
+    <h3>How to use this bench with the P1 plan</h3>
+    <p>The simulator runs the same physics as the guide's <code>bench_sim.py</code>: drive motor, generator, 0–3 switched
+      10 Ω resistors, friction, the 200 Hz loop and 1,320 encoder counts per turn. Every run is stored in
+      <code>bench.db</code> (SQLite) and can be exported in the firmware CSV format, so your analysis scripts run unchanged on real data later.</p>
+    <ol class="steps">
+      <li><b>Feel the plant (Live bench, open loop).</b> Set u = 0.5 and switch L 0 → 1 → 3. Speed falls from about 16 to 12 to 9.5 rad/s:
+        that is the disturbance your controllers must reject. Notice how jumpy the raw encoder speed is (A2).</li>
+      <li><b>A1 · Step test and model fit.</b> Experiments → preset “Open-loop step”, save, then Design → fit. Expect K ≈ 32 rad/s per u, τ ≈ 0.08 s.
+        Repeat with L = 1 and 3 and note how K changes: that table is evidence for why fixed gains struggle.</li>
+      <li><b>A1 · Dead zone.</b> Run the “Dead-zone staircase” preset and find the smallest u that moves the shaft.</li>
+      <li><b>A3 · PI.</b> Design tab: pick ζ and Ts, save. Live bench → PI with raw speed, hold 10 rad/s and switch loads.</li>
+      <li><b>A2/A4 · Kalman filter.</b> Change the estimator to 20 ms average, then Kalman. Watch ω̂ and the load estimate d̂.
+        Tune q_ω and q_d: larger q_d means a faster but noisier load estimate.</li>
+      <li><b>A5/A6 · LQR + feedforward.</b> Compare PI raw, PI+KF and LQR+KF on the “Load steps 0→1→2→3” preset. If LQR is not clearly better, change the Bryson limits.</li>
+      <li><b>A7 · Estimator check.</b> The “Load staircase” preset fits d̂ against the generator current (the sensorless load measurement, R²).</li>
+      <li><b>Energy (weekend 10).</b> “Steady running” at each load: energy in, energy delivered to the resistors, efficiency.</li>
+      <li><b>Practice on a mystery bench.</b> Plants → new mystery bench, select it in the header, and redo steps 2–7 without seeing its parameters.
+        Then Digital twin → fit it from your runs, and reveal the truth.</li>
+      <li><b>Real hardware (weekend 7+).</b> Runs → import the firmware CSV, fit K and τ and the digital twin from it, and compare simulation and reality.</li>
+    </ol>
+    <h4>Notes</h4>
+    <ul>
+      <li>The model the controllers use is first order, τ·ω̇ = −ω + K·(u − d), with d the load in command units. The “true” bench is nonlinear (Coulomb friction, a generator that brakes in proportion to speed), just like the hardware.</li>
+      <li>A resistor on the generator brakes in proportion to speed (like extra friction), not with a fixed torque like a weight on a belt. The Kalman filter's random-walk load term handles both.</li>
+      <li>The Kalman gain here is the filter gain M for the predict–correct loop. <code>control.dlqe</code> returns the predictor gain A·M; both are shown in the Design tab.</li>
+      <li>Metrics on simulated runs use the true speed; on imported runs they use a 20 ms average of the encoder speed.</li>
+      <li>The ±2 % recovery band at 10 rad/s is 0.2 rad/s, finer than one raw encoder step (0.95 rad/s).</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
