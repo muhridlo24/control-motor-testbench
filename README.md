@@ -124,6 +124,7 @@ Results with the default parameters (load step 0 → 3 resistors at 10 rad/s):
 ```
 .
 ├── README.md                this file
+├── LICENSE                  MIT (software); hardware/LICENSE is CERN-OHL-P-2.0
 ├── docs/
 │   ├── P1_Bench_Simulator_Explained.pdf   21-page guide to the simulator and controllers
 │   ├── pcb.md               PCB design decisions, checks, known limitations
@@ -177,4 +178,9 @@ Results with the default parameters (load step 0 → 3 resistors at 10 rad/s):
 
 ## License
 
-Not chosen yet. A common split is MIT for software and CERN-OHL-P for hardware.
+| What | Licence |
+| --- | --- |
+| Software: `simulator/`, `firmware/`, the simulator guide | [MIT](LICENSE) |
+| Hardware: `hardware/` (KiCad sources, Gerbers, prints) and the hardware docs (`docs/pcb.md`, `docs/pinout.md`, `docs/bom.md`, `docs/bringup.md`) | [CERN-OHL-P-2.0](hardware/LICENSE) |
+
+Copyright © 2026 Muhammad Ridlo.

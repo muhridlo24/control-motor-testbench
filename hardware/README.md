@@ -11,3 +11,6 @@ issues. **Not fabricated or tested.**
 
 Documentation: [design notes](../docs/pcb.md) · [pinout](../docs/pinout.md) ·
 [BOM](../docs/bom.md) · [bring-up](../docs/bringup.md).
+
+Licensed under the CERN Open Hardware Licence Version 2 – Permissive
+(CERN-OHL-P-2.0); see [LICENSE](LICENSE).
