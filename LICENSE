@@ -24,4 +24,5 @@ SOFTWARE.
 Scope: this MIT licence covers the software in this repository (simulator/,
 firmware/ and the simulator guide). The hardware design in hardware/ and the
 hardware documentation (docs/pcb.md, docs/pinout.md, docs/bom.md,
-docs/bringup.md) are licensed under CERN-OHL-P-2.0; see hardware/LICENSE.
+docs/fabrication.md, docs/assembly.md, docs/bringup.md, docs/images/) are
+licensed under CERN-OHL-P-2.0; see hardware/LICENSE.

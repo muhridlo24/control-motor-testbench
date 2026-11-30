@@ -1,10 +1,19 @@
 # Pinout and net map
 
+For what each circuit does, see [pcb.md](pcb.md#how-each-circuit-works). The full schematic is [`hardware/prints/schematic.pdf`](../hardware/prints/schematic.pdf).
+
 Reference designators match the KiCad schematic.
 
 ## ESP32 DOIT DevKit V1 (30-pin) sockets
 
-Rows are 25.4 mm apart (module about 28.5 × 51.4 mm). Pin 1 is at the USB-end of each row as drawn in the schematic. Unused pins carry no-connect flags.
+Rows are 25.4 mm apart (module about 28.5 × 51.4 mm). **Pin 1 of each socket is at the antenna end** (the end next to the copper keep-out, towards H1–H2), so pin 15 (VIN / 3V3) is at the USB end. Fit the ESP32 with its antenna over the keep-out and the USB connector towards the middle of the board. Unused pins carry no-connect flags.
+
+Counted from the antenna end, the DOIT DevKit V1 pins are:
+
+- Left row: EN, VP, VN, D34, D35, D32, D33, D25, D26, D27, D14, D12, D13, GND, VIN.
+- Right row: D23, D22, TX0, RX0, D21, D19, D18, D5, TX2, RX2, D4, D2, D15, GND, 3V3.
+
+These match the table below.
 
 | `ESP32_LEFT1` pin | Net | `ESP32_RIGHT1` pin | Net |
 |---|---|---|---|

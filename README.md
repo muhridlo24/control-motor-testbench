@@ -1,5 +1,7 @@
 # Motor–Generator Test Bench
 
+![Carrier PCB, 3D render](docs/images/render-3d.png)
+
 A small, low-cost bench for learning DC-motor control and studying
 electromechanical energy conversion. A gear motor driven by an H-bridge is
 coupled shaft-to-shaft to a second gear motor that works as a generator. Three
@@ -72,9 +74,28 @@ and compare.
 | Protection | 3 A 5 × 20 mm fuse, 470 µF bulk capacitor |
 
 The board is 2-layer, through-hole only, 109 × 119 mm. Every module plugs into
-sockets or headers, so there is no SMD soldering. See
-[docs/pcb.md](docs/pcb.md) for the design decisions and checks, and
-[docs/pinout.md](docs/pinout.md) for every net.
+sockets or headers, so there is no SMD soldering. The
+[schematic](hardware/prints/schematic.pdf) is in `hardware/prints/`.
+
+Hardware docs, in the order you need them:
+
+1. [docs/pcb.md](docs/pcb.md): how each circuit works, design decisions,
+   checks, known limitations, ideas for revision B
+2. [docs/pinout.md](docs/pinout.md): every net and header
+3. [docs/bom.md](docs/bom.md): parts, power-resistor sizing
+4. [docs/fabrication.md](docs/fabrication.md): ordering the PCB, regenerating
+   Gerbers
+5. [docs/assembly.md](docs/assembly.md): solder order, module orientation,
+   off-board wiring
+6. [docs/bringup.md](docs/bringup.md): first power-on checklist
+
+Two things to know before building:
+
+- The generator side works in **one rotation direction only**. Reverse
+  rotation puts a negative voltage on `INA219_2`.
+- The 10 Ω loads must be **off-board power resistors**.
+
+Both are explained in [pcb.md](docs/pcb.md#known-limitations).
 
 ESP32 pins used by the firmware:
 
@@ -127,14 +148,17 @@ Results with the default parameters (load step 0 → 3 resistors at 10 rad/s):
 ├── LICENSE                  MIT (software); hardware/LICENSE is CERN-OHL-P-2.0
 ├── docs/
 │   ├── P1_Bench_Simulator_Explained.pdf   21-page guide to the simulator and controllers
-│   ├── pcb.md               PCB design decisions, checks, known limitations
+│   ├── pcb.md               how the board works, design decisions, checks, limitations
 │   ├── pinout.md            net map, header pinouts, module pin orders
-│   ├── bom.md               bill of materials
-│   └── bringup.md           power-on checklist
+│   ├── bom.md               bill of materials, power-resistor sizing
+│   ├── fabrication.md       ordering the PCB, regenerating Gerbers
+│   ├── assembly.md          solder order, orientation, off-board wiring
+│   ├── bringup.md           power-on checklist
+│   └── images/              renders and screenshots
 ├── hardware/
 │   ├── kicad/               KiCad 10 project (schematic + board)
 │   ├── fab/                 Gerbers + drill files, and the same set zipped for the board house
-│   └── prints/              PDF prints of the layout (incl. a 1:1 print for footprint checks)
+│   └── prints/              schematic PDF and layout prints (incl. a 1:1 print for footprint checks)
 ├── simulator/
 │   ├── run.py               start the web app
 │   ├── benchsim/            physics, control loop, design, metrics, twin, SQLite, Flask API
@@ -150,9 +174,11 @@ Results with the default parameters (load step 0 → 3 resistors at 10 rad/s):
 | --- | --- |
 | [docs/P1_Bench_Simulator_Explained.pdf](docs/P1_Bench_Simulator_Explained.pdf) | Motor/generator physics, simulation clocking, model identification, PI, Kalman filter, LQR with feedforward, sensorless load estimation, energy, digital twin; exercises and glossary |
 | [simulator/README.md](simulator/README.md) | Running and using the simulator, its tabs, model notes |
-| [docs/pcb.md](docs/pcb.md) | Why the board is laid out the way it is |
+| [docs/pcb.md](docs/pcb.md) | How each circuit works and why the board is laid out the way it is |
 | [docs/pinout.md](docs/pinout.md) | Wiring every module, ESP32 and Nucleo mappings |
 | [docs/bom.md](docs/bom.md) | What to buy |
+| [docs/fabrication.md](docs/fabrication.md) | Ordering the PCB |
+| [docs/assembly.md](docs/assembly.md) | Building and wiring the bench |
 | [docs/bringup.md](docs/bringup.md) | First power-on, step by step |
 
 ## Safety
@@ -181,6 +207,6 @@ Results with the default parameters (load step 0 → 3 resistors at 10 rad/s):
 | What | Licence |
 | --- | --- |
 | Software: `simulator/`, `firmware/`, the simulator guide | [MIT](LICENSE) |
-| Hardware: `hardware/` (KiCad sources, Gerbers, prints) and the hardware docs (`docs/pcb.md`, `docs/pinout.md`, `docs/bom.md`, `docs/bringup.md`) | [CERN-OHL-P-2.0](hardware/LICENSE) |
+| Hardware: `hardware/` (KiCad sources, Gerbers, prints) and the hardware docs (`docs/pcb.md`, `pinout.md`, `bom.md`, `fabrication.md`, `assembly.md`, `bringup.md`, `images/`) | [CERN-OHL-P-2.0](hardware/LICENSE) |
 
 Copyright © 2026 Muhammad Ridlo.
